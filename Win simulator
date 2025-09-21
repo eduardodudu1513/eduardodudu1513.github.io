@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulador Windows 10</title>
+<style>
+:root{
+  --bg:#0078D7;
+  --task:#202020;
+  --accent:#0078D7;
+}
+body,html{margin:0;padding:0;height:100%;font-family:"Segoe UI",sans-serif;overflow:hidden;background:#0a0a0a;color:#fff;}
+.desktop{position:relative;width:100%;height:100vh;background:url('https://upload.wikimedia.org/wikipedia/commons/5/5f/Windows_10_desktop.png') no-repeat center center/cover;}
+.icons{position:absolute;top:12px;left:12px;display:flex;flex-direction:column;gap:12px;z-index:2;}
+.icon{width:72px;text-align:center;cursor:pointer;}
+.icon .thumb{width:72px;height:72px;background:rgba(255,255,255,0.03);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:30px;}
+.icon span{display:block;margin-top:4px;font-size:12px;color:#fff;}
+.taskbar{position:absolute;bottom:0;left:0;right:0;height:40px;background:rgba(30,30,30,0.95);display:flex;align-items:center;padding:0 10px;gap:8px;z-index:3;}
+.start-btn{width:40px;height:36;border:none;background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer;}
+.start-btn img{width:24px;}
+.task-icons{display:flex;gap:6px;flex:1;}
+.tray{display:flex;gap:10px;align-items:center;color:#fff;}
+.start-menu{position:absolute;bottom:42px;left:10px;width:320px;background:rgba(0,0,0,0.85);border-radius:8px;padding:10px;display:none;flex-direction:column;gap:10px;z-index:4;}
+.start-search{padding:6px;border-radius:4px;border:none;background:rgba(255,255,255,0.05);color:#fff;width:100%;}
+.tiles{display:flex;flex-wrap:wrap;gap:6px;}
+.tile{width:70px;height:70px;background:rgba(255,255,255,0.05);border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;font-size:12px;}
+.window{position:absolute;width:700px;height:450px;background:#202020;border-radius:6px;box-shadow:0 8px 30px rgba(0,0,0,0.8);display:flex;flex-direction:column;z-index:5;overflow:hidden;}
+.win-title{height:36px;background:rgba(60,60,60,0.9);display:flex;align-items:center;padding:0 8px;gap:6px;cursor:move;}
+.win-title .title{flex:1;}
+.win-controls{display:flex;gap:4px;}
+.btn{width:32px;height:28px;display:flex;align-items:center;justify-content:center;cursor:pointer;border-radius:4px;}
+.win-body{flex:1;background:#121212;padding:10px;overflow:auto;}
+textarea{width:100%;height:100%;background:#121212;border:1px solid rgba(255,255,255,0.1);color:#fff;resize:none;padding:4px;font-family:monospace;}
+.hidden{display:none;}
+</style>
+</head>
+<body>
+<div class="desktop" id="desktop">
+  <div class="icons">
+    <div class="icon" data-app="explorer"><div class="thumb">📁</div><span>Explorador</span></div>
+    <div class="icon" data-app="notepad"><div class="thumb">📝</div><span>Bloco de notas</span></div>
+    <div class="icon" data-app="calc"><div class="thumb">🧮</div><span>Calculadora</span></div>
+  </div>
+
+  <div class="taskbar">
+    <button class="start-btn" id="startBtn"><img src="https://upload.wikimedia.org/wikipedia/commons/5/5f/Windows_logo_-_2012.svg"></button>
+    <div class="task-icons" id="taskIcons"></div>
+    <div class="tray" id="clock"></div>
+  </div>
+
+  <div class="start-menu" id="startMenu">
+    <input class="start-search" placeholder="Pesquisar..." id="searchInput">
+    <div class="tiles">
+      <div class="tile" data-app="explorer">Explorador</div>
+      <div class="tile" data-app="notepad">Bloco de notas</div>
+      <div class="tile" data-app="calc">Calculadora</div>
+    </div>
+  </div>
+
+  <div id="windowsContainer"></div>
+</div>
+
+<template id="windowTpl">
+  <div class="window">
+    <div class="win-title">
+      <div class="title">Window</div>
+      <div class="win-controls">
+        <div class="btn minimize">━</div>
+        <div class="btn maximize">▢</div>
+        <div class="btn close">✕</div>
+      </div>
+    </div>
+    <div class="win-body">Content</div>
+  </div>
+</template>
+
+<script>
+const startBtn=document.getElementById('startBtn');
+const startMenu=document.getElementById('startMenu');
+const windowsContainer=document.getElementById('windowsContainer');
+const windowTpl=document.getElementById('windowTpl');
+const taskIcons=document.getElementById('taskIcons');
+let zIndex=10,winId=0;
+
+// Start menu toggle
+startBtn.addEventListener('click',()=>startMenu.style.display=startMenu.style.display==='flex'?'none':'flex');
+document.addEventListener('click',e=>{if(!startMenu.contains(e.target)&&!startBtn.contains(e.target))startMenu.style.display='none';});
+
+// Clock
+function updateClock(){document.getElementById('clock').textContent=new Date().toLocaleTimeString();}
+setInterval(updateClock,1000);
+updateClock();
+
+// Create window
+function createWindow(opts){
+  const node=windowTpl.content.firstElementChild.cloneNode(true);
+  const id='win_'+(++winId);node.id=id;
+  node.querySelector('.title').textContent=opts.title||'App';
+  const body=node.querySelector('.win-body');body.innerHTML='';
+  if(opts.app==='notepad'){ const ta=document.createElement('textarea');ta.placeholder='Digite aqui...';body.appendChild(ta);}
+  else if(opts.app==='explorer'){body.innerHTML='<h3>Meu PC</h3><p>Pastas: Documentos, Imagens, Jogos</p>';}
+  else if(opts.app==='calc'){
+    body.innerHTML='<h3>Calculadora</h3><input id="calcInput" placeholder="ex:2+2" style="width:100%;padding:6px;margin-bottom:6px;background:#121212;border:none;color:#fff"><button id="calcRun">Calcular</button><div id="calcOut" style="margin-top:6px"></div>';
+    setTimeout(()=>{node.querySelector('#calcRun').addEventListener('click',()=>{
+      const expr=node.querySelector('#calcInput').value;
+      try{node.querySelector('#calcOut').textContent=eval(expr);}catch(e){node.querySelector('#calcOut').textContent='Erro';}
+    });},50);
+  } else{body.textContent=opts.content||'App';}
+
+  windowsContainer.appendChild(node);
+  makeDraggable(node);
+  node.style.left=(60+winId*8)+'px';
+  node.style.top=(60+winId*6)+'px';
+  focusWindow(node);
+
+  node.querySelector('.close').addEventListener('click',()=>{node.remove();removeTaskItem(id);});
+  node.querySelector('.minimize').addEventListener('click',()=>{node.classList.add('hidden');updateTaskActive(id);});
+  node.querySelector('.maximize').addEventListener('click',()=>{
+    if(node.classList.contains('max')){node.classList.remove('max');node.style.width='700px';node.style.height='450px';}
+    else{node.classList.add('max');node.style.left=0;node.style.top=0;node.style.width='100%';node.style.height='calc(100% - 40px)';}
+    focusWindow(node);
+  });
+
+  addTaskItem(id,opts.title||'App',node);
+  return node;
+}
+
+// Taskbar
+function addTaskItem(id,title,win){const t=document.createElement('div');t.className='task-item';t.id='task_'+id;t.textContent=title;t.addEventListener('click',()=>{if(win.classList.contains('hidden'))win.classList.remove('hidden');focusWindow(win);});taskIcons.appendChild(t);updateTaskActive(id);}
+function removeTaskItem(id){const el=document.getElementById('task_'+id);if(el)el.remove();}
+function updateTaskActive(activeId){[...taskIcons.children].forEach(c=>c.classList.remove('active'));const el=document.getElementById('task_'+activeId);if(el)el.classList.add('active');}
+function focusWindow(win){[...windowsContainer.children].forEach(w=>w.classList.remove('focus'));win.style.zIndex=++zIndex;win.classList.add('focus');updateTaskActive(win.id);}
+
+// Drag
+function makeDraggable(el){const header=el.querySelector('.win-title');let offsetX=0,offsetY=0,dragging=false;header.addEventListener('mousedown',e=>{if(e.target.closest('.btn'))return;dragging=true;offsetX=e.clientX-el.offsetLeft;offsetY=e.clientY-el.offsetTop;focusWindow(el);document.body.style.userSelect='none';});window.addEventListener('mousemove',e=>{if(!dragging)return;el.style.left=(e.clientX-offsetX)+'px';el.style.top=(e.clientY-offsetY)+'px';});window.addEventListener('mouseup',()=>{dragging=false;document.body.style.userSelect='auto';});el.addEventListener('mousedown',()=>focusWindow(el));}
+
+// Open apps
+document.querySelectorAll('.icon,.tile').forEach(it=>{it.addEventListener('dblclick',()=>{const app=it.dataset.app||it.getAttribute('data-app');createWindow({app,title:(app||'App').charAt(0).toUpperCase()+app.slice(1)});});});
+
+// Open sample windows
+createWindow({app:'explorer',title:'Explorador'});
+createWindow({app:'notepad',title:'Bloco de notas'});
+</script>
+</body>
+</html>
